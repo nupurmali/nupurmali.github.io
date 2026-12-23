@@ -1,0 +1,32 @@
+# Only the website itself goes online: everything is left out, then the site's own files are let back in.
+/*
+!/.gitignore
+!/.nojekyll
+!/*.html
+!/styles.css
+!/script.js
+!/forest.js
+!/cursor.js
+!/assets/
+
+# pictures the site does not use
+/assets/art/back.webp
+/assets/art/bank.webp
+/assets/art/bits.webp
+/assets/art/coffee.webp
+/assets/art/device.webp
+/assets/art/paper.webp
+/assets/art/scene.webp
+/assets/art/water.webp
+/assets/cards/anxiety-scroll.jpg
+/assets/cards/chinh-*.jpg
+/assets/cards/chosen-08.jpg
+/assets/cards/chosen-15.jpg
+/assets/cards/chosen-52.jpg
+/assets/img/chinh-cover.jpg
+/assets/img/pancha-cover.jpg
+/assets/img/pancha-final2.jpg
+/assets/img/squares.svg
+/assets/me/cafe.jpg
+/assets/nupur-cafe.jpg
+/assets/nupur-portrait.webp
