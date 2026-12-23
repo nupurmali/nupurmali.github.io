@@ -20,12 +20,41 @@
     addEventListener("scroll", () => { due = due || requestAnimationFrame(look); }, { passive: true }); look();
   }
 
+  /* ---------- the meadow in the footer: grass and flowers that lean as the wind passes through ---------- */
+  const hill = $(".fg");
+  if (hill) {
+    const cv = document.createElement("canvas"), g = cv.getContext("2d"); cv.className = "meadow"; hill.after(cv);
+    let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, rr = (a, b) => a + R() * (b - a);
+    const greens = ["#37a878", "#57c873", "#8fe070", "#c9f27a"], blooms = [["#ffb02e", "#ff8a1f"], ["#ff9fc6", "#ffe79a"], ["#fffdf4", "#ffd35c"]], LONG = 2400; // drawn on the hill's own 2400 by 110 grid
+    const plants = [...Array.from({ length: 640 }, () => ({ x: rr(0, LONG), y: rr(48, 114), h: rr(17, 40), lean: rr(-7, 7), p: rr(0, 6), ink: greens[Math.min(3, Math.floor(R() * R() * 5))] })),
+      ...Array.from({ length: 96 }, (_, i) => ({ x: rr(0, LONG), y: rr(58, 116), h: rr(20, 38), lean: rr(-5, 5), p: rr(0, 6), r: rr(3.6, 6.4), ink: blooms[i % 3] }))].sort((a, b) => a.y - b.y);
+    let W = 0, H = 0, u = 1, near = false, on = false;
+    const wind = (x, t) => .5 + .5 * Math.sin(t * .9 - x * .011) + .35 * Math.sin(t * .53 - x * .0043 + 2); // broad gusts, moving left to right
+    const draw = (t) => {
+      const d = Math.min(2, devicePixelRatio || 1); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
+      const x0 = W / 2 - LONG / 2 * u, y0 = H - 110 * u;
+      for (let turn = -Math.ceil(x0 / (LONG * u)); x0 + turn * LONG * u < W; turn++) for (const q of plants) {
+        const wx = q.x + turn * LONG, px = x0 + wx * u; if (px < -30 || px > W + 30) continue;
+        const l = q.lean + q.h * (.3 * wind(wx, t) + .06 * Math.sin(t * 2.3 + q.p)), y = q.y - q.h + l * l / q.h * .35;
+        g.setTransform(d * u, 0, 0, d * u, px * d, y0 * d);
+        if (!q.r) { g.fillStyle = q.ink; g.beginPath(); g.moveTo(-2, q.y); g.quadraticCurveTo(l * .25 - 1, q.y - q.h * .6, l, y); g.quadraticCurveTo(l * .25 + 3, q.y - q.h * .5, 3, q.y); g.fill(); continue; }
+        g.strokeStyle = "#2f9a6c"; g.lineWidth = 1.7; g.beginPath(); g.moveTo(0, q.y); g.quadraticCurveTo(l * .2, q.y - q.h * .6, l, y); g.stroke();
+        g.fillStyle = q.ink[0]; g.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.257 + q.p + l * .03, ax = l + Math.cos(a) * q.r * .8, ay = y + Math.sin(a) * q.r * .8; g.moveTo(ax + q.r * .62, ay); g.arc(ax, ay, q.r * .62, 0, 6.3); } g.fill();
+        g.fillStyle = q.ink[1]; g.beginPath(); g.arc(l, y, q.r * .5, 0, 6.3); g.fill();
+      }
+    };
+    const blow = (t) => { if (!near) { on = false; return; } draw(t / 1000); requestAnimationFrame(blow); };
+    new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; u = hill.clientHeight / 110; cv.width = Math.round(W * d); cv.height = Math.round(H * d); draw(calm ? 0 : performance.now() / 1000); }).observe(cv);
+    if (!calm) new IntersectionObserver(([e]) => { near = e.isIntersecting; if (near && !on) { on = true; requestAnimationFrame(blow); } }).observe(cv);
+  }
+
   /* ---------- the train window ---------- */
   const stage = $(".stage");
   if (stage) {
     // One entry per place, in the order the scenery passes.
-    const places = [{ label: "a Marathi school", pin: 0 }, { label: "Shaniwar Wada", pin: 0 }, { label: "trumpet trees", pin: 1 }, { label: "the city after work", pin: 1 }];
-    const LOOP = 4368, STEP = LOOP / 4, SPEED = 62; // in stage units
+    const places = [{ label: "a Marathi school", pin: 0 }, { label: "Shaniwar Wada", pin: 0 }, { label: "trumpet trees", pin: 1 }, { label: "the city after work", pin: 1 }, { label: "a neon street", night: true }, { label: "a village farm" }, { label: "green mountains" }, { label: "the Konkan coast" }];
+    const SPEED = 74, LONG = 1092 * places.length; // in stage units
+    let zoom = 1, LOOP = LONG, STEP = LOOP / places.length; // the scenery's length, set by --zoom in the css
     let wide = 1720; // the window's width in stage units: wide, medium or small art, set in the css
     const win = $(".win"), mini = $(".mini"), root = document.documentElement;
     mini.replaceChildren(win.cloneNode(true)); // the small window is the same window, so the journey carries on in it
@@ -35,7 +64,8 @@
     const arrive = (i) => {
       now = i;
       const p = places[i];
-      skies.forEach((s, n) => s.classList.toggle("on", n % 4 === i));
+      skies.forEach((s, n) => s.classList.toggle("on", n % places.length === i));
+      wins.forEach(({ w }) => w.classList.toggle("dusk", !!p.night));
       pins.forEach((b, n) => b.classList.toggle("on", n === p.pin));
       $$(".lines").forEach((l) => $$("g", l).forEach((g, n) => g.classList.toggle("on", n === i)));
       $(".pad em").textContent = p.label;
@@ -44,10 +74,28 @@
       wins.forEach(({ w, off, far, near }) => {
         const u = w.offsetWidth / wide, at = (pos + off + LOOP) % LOOP; if (!u) return;
         far.style.transform = `translate3d(${-at * u}px,0,0)`;
-        near.style.transform = `translate3d(${-((pos * 1.9 + off + 1400) % 1400) * u}px,0,0)`;
+        near.style.transform = `translate3d(${-((pos * 8400 / 4368 + off + 1400 * zoom) % (1400 * zoom)) * u}px,0,0)`;
       });
       const i = Math.floor(((pos + (wide - 180) / 2) % LOOP) / STEP);
       if (i !== now) arrive(i);
+    };
+    // steam off the chai: three soft ribbons that sway more the higher they rise, and thin out to nothing
+    const pot = $(".steam"), air = pot.getContext("2d"), wisps = [{ x: .3, h: .74, w: .15, p: 0 }, { x: .5, h: .98, w: .19, p: 2.1 }, { x: .69, h: .66, w: .13, p: 4.4 }];
+    const steam = (s) => {
+      const d = Math.min(2, devicePixelRatio || 1), W = pot.clientWidth, H = pot.clientHeight; if (!W) return;
+      if (pot.width !== Math.round(W * d)) { pot.width = Math.round(W * d); pot.height = Math.round(H * d); }
+      air.setTransform(d, 0, 0, d, 0, 0); air.clearRect(0, 0, W, H);
+      wisps.forEach(({ x, h, w, p }) => {
+        const L = [], R = [], puff = .72 + .28 * Math.sin(s * .7 + p);
+        for (let i = 0; i <= 26; i++) {
+          const t = i / 26, cx = W * (x + Math.sin(t * 5 - s * 1.35 + p) * .1 * (.2 + t)), r = W * w * .5 * Math.sin(Math.PI * Math.min(1, .06 + t * .94)) * (.68 + .32 * Math.sin(t * 6 - s * 1.7 + p * 2)), y = H * (1 - t * h);
+          L.push([cx - r, y]); R.unshift([cx + r, y]);
+        }
+        [["150,126,140", .34, 1.4], ["255,255,255", .9, 0]].forEach(([ink, a, off]) => { // a hint of shade behind, white in front
+          const g = air.createLinearGradient(0, H, 0, H * (1 - h)); [[0, 0], [.22, 1], [.6, .6], [1, 0]].forEach(([k, v]) => g.addColorStop(k, `rgba(${ink},${(a * v * puff).toFixed(3)})`));
+          air.fillStyle = g; air.beginPath(); [...L, ...R].forEach(([a1, b1], i) => air[i ? "lineTo" : "moveTo"](a1 + off, b1 + off * .4)); air.fill();
+        });
+      });
     };
     const tick = (t) => {
       const dt = Math.min(60, t - last) / 1000; last = t;
@@ -59,6 +107,7 @@
         paint();
       } else if (rest > 0) rest -= dt;
       else if (running && seen) { pos = (pos + SPEED * dt) % LOOP; paint(); }
+      if (!calm && scrollY < innerHeight) steam(t / 1000);
       requestAnimationFrame(tick);
     };
     const go = (i) => {
@@ -67,7 +116,7 @@
     };
     const setRun = (v) => { running = v; toggles.forEach((b) => { b.setAttribute("aria-pressed", !v); $("[data-word]", b).textContent = v ? b.dataset.stop : b.dataset.go; }); };
     toggles.forEach((b) => b.addEventListener("click", () => setRun(!running)));
-    $(".pad").addEventListener("click", () => go((now + 1) % 4));
+    $(".pad").addEventListener("click", () => go((now + 1) % places.length));
     // each city has two views: press its pin again for the other one
     pins.forEach((b, i) => b.addEventListener("click", () => go(now === i * 2 ? i * 2 + 1 : i * 2)));
     // the word after "a" keeps changing; stopping the train stops it too
@@ -80,7 +129,9 @@
     // scrolling shrinks the window until it lands on the small one
     let path = null;
     const measure = () => {
-      wide = +getComputedStyle(root.querySelector(".home")).getPropertyValue("--ww") || 1720;
+      const look = getComputedStyle(root.querySelector(".home")), z = +look.getPropertyValue("--zoom") || 1;
+      wide = +look.getPropertyValue("--ww") || 1720;
+      if (z !== zoom) { pos *= z / zoom; jump = null; zoom = z; LOOP = LONG * z; STEP = LOOP / places.length; }
       const on = !calm && innerWidth > 760;
       root.classList.toggle("fly", on); win.style.transform = "";
       if (!on) { path = null; root.classList.remove("parked", "away"); return; }
@@ -99,7 +150,7 @@
     addEventListener("resize", () => { measure(); shrink(); paint(); });
     document.fonts.ready.then(() => { measure(); shrink(); paint(); }); measure(); shrink();
     $$(".lines path, .lines circle").forEach((p) => p.setAttribute("pathLength", 1));
-    setRun(running); paint(); requestAnimationFrame(tick);
+    setRun(running); paint(); steam(1); requestAnimationFrame(tick);
   }
 
   /* ---------- home: each part zooms in to fill the screen; projects slide over one another half as fast again as the page ---------- */
@@ -150,22 +201,33 @@
     addEventListener("scroll", () => { due = due || requestAnimationFrame(draw); }, { passive: true });
     addEventListener("resize", lay); new ResizeObserver(lay).observe($("#main")); lay();
 
-    // slides: swipe, use the arrows, and after the last one the cover comes round again
-    cards.forEach((c) => {
-      const track = $(".track", c), n = track.children.length, count = $(".turns span", c), again = track.firstElementChild.cloneNode(true);
-      again.setAttribute("aria-hidden", "true"); $$(".media", again).forEach((m) => m.classList.add("awake")); track.append(again);
-      let at = 0, idle = 0;
-      const show = () => { at = Math.round(track.scrollLeft / track.clientWidth); count.textContent = `${at % n + 1} / ${n}`; };
-      const settle = () => { if (track.scrollLeft > (n - .02) * track.clientWidth) track.scrollTo({ left: 0, behavior: "instant" }); show(); };
-      track.addEventListener("scroll", () => { show(); clearTimeout(idle); idle = setTimeout(settle, 140); }, { passive: true });
-      let aim = 0, busy = 0;
-      $$(".turns button", c).forEach((b) => b.addEventListener("click", () => {
-        const W = track.clientWidth, d = +b.dataset.d; clearTimeout(idle);
-        if (performance.now() > busy) aim = Math.round(track.scrollLeft / W);
-        if (d < 0 && aim <= 0) { track.scrollTo({ left: n * W, behavior: "instant" }); aim = n; } else if (d > 0 && aim >= n) { track.scrollTo({ left: 0, behavior: "instant" }); aim = 0; }
-        aim += d; busy = performance.now() + 450; track.scrollTo({ left: aim * W, behavior: calm ? "instant" : "smooth" });
-      }));
-      let wide = track.clientWidth; new ResizeObserver(() => { if (track.clientWidth !== wide) { wide = track.clientWidth; track.scrollTo({ left: at % n * wide, behavior: "instant" }); } }).observe(track);
+    // slides turn by themselves for the project on screen: covers quickly, slides with words slowly, and later if you have just used them
+    const turners = []; if (!calm) setInterval(() => { if (!document.hidden) turners.forEach((f) => f(performance.now())); }, 300);
+    // slides go round for ever, both ways: a copy of the last one waits before the first, and a copy of the first after the last
+    cards.forEach((c, mine) => {
+      const track = $(".track", c), n = track.children.length, W = () => track.clientWidth;
+      const twin = (e) => { const t = e.cloneNode(true); t.setAttribute("aria-hidden", "true"); $$(".media", t).forEach((m) => m.classList.add("awake")); return t; };
+      const before = twin(track.lastElementChild), after = twin(track.firstElementChild); track.prepend(before); track.append(after);
+      const to = (k, how) => track.scrollTo({ left: k * W(), behavior: how });
+      let at = 1, idle = 0, aim = 1, busy = 0, wide = W(); // at: the slide showing, 1 to n
+      const settle = () => { const k = track.scrollLeft / W(); if (k > n + .98) to(1, "instant"); else if (k < .02) to(n, "instant"); at = Math.round(track.scrollLeft / W()); };
+      track.addEventListener("scroll", () => { clearTimeout(idle); idle = setTimeout(settle, 120); }, { passive: true });
+      const turn = (d) => {
+        clearTimeout(idle);
+        if (performance.now() > busy) aim = Math.round(track.scrollLeft / W());
+        if (d < 0 && aim <= 0) { to(n, "instant"); aim = n; } else if (d > 0 && aim > n) { to(1, "instant"); aim = 1; }
+        aim += d; busy = performance.now() + 450; to(aim, calm ? "instant" : "smooth");
+      };
+      let next = 0; const later = (ms = 9000) => { next = performance.now() + ms; }, stay = () => $(".info", track.children[aim]) || track.children[aim].matches(".info") ? 6000 : 3800;
+      $$(".turns button", c).forEach((b) => b.addEventListener("click", () => { turn(+b.dataset.d); later(); }));
+      ["pointerdown", "touchmove", "keydown"].forEach((e) => track.addEventListener(e, () => later(), { passive: true }));
+      track.addEventListener("wheel", (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) later(); }, { passive: true });
+      turners.push((now) => {
+        const r = track.getBoundingClientRect(), mid = r.top + r.height / 2;
+        if ((deck.matches && was !== mine) || mid < innerHeight * .2 || mid > innerHeight * .8 || $(":focus-visible", c)) { next = 0; return; }
+        if (!next) { aim = at; later(stay()); } else if (now > next) { turn(1); later(stay() + 500); }
+      });
+      to(1, "instant"); new ResizeObserver(() => { if (W() !== wide) { wide = W(); to(at, "instant"); } }).observe(track);
     });
   }
 
